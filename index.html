@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopee Seller Center - Full Control</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+       
+        :root {
+            --shopee-orange: #ee4d2d;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f6f6f6;
+        }
+
+        .shopee-orange { color: var(--shopee-orange); }
+        .bg-shopee { background-color: var(--shopee-orange); }
+       
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 24px;
+            color: #555;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 4px solid transparent;
+        }
+
+        .sidebar-link:hover {
+            background-color: #fff5f2;
+            color: var(--shopee-orange);
+        }
+
+        .sidebar-link.active {
+            background-color: #fff5f2;
+            color: var(--shopee-orange);
+            border-left: 4px solid var(--shopee-orange);
+            font-weight: 600;
+        }
+
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="overflow-hidden">
+
+    <!-- LOGIN OVERLAY -->
+    <div id="loginOverlay" class="fixed inset-0 bg-white z-[2000] flex items-center justify-center">
+        <div class="w-full max-w-md p-8 text-center">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/f/fe/Shopee.svg" class="h-16 mx-auto mb-8">
+            <h1 class="text-2xl font-bold mb-6">Seller Center Login</h1>
+            <div class="space-y-4">
+                <input type="text" id="userInput" placeholder="Username (admin)" class="w-full p-4 border rounded-lg outline-none focus:border-orange-500">
+                <input type="password" id="passInput" placeholder="Password (shopee123)" class="w-full p-4 border rounded-lg outline-none focus:border-orange-500">
+                <button onclick="handleLogin()" class="w-full bg-shopee text-white py-4 rounded-lg font-bold shadow-lg hover:brightness-110">Masuk Sekarang</button>
+            </div>
+            <p id="loginError" class="text-red-500 mt-4 hidden text-sm font-medium">Username atau Password salah!</p>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <aside class="w-72 bg-white border-r flex flex-col shadow-sm">
+            <div class="p-6 border-b flex items-center gap-3">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/f/fe/Shopee.svg" class="h-8">
+                <span class="font-bold text-xl shopee-orange">Seller Center</span>
+            </div>
+            <nav class="flex-1 py-4 overflow-y-auto" id="sidebarNav">
+                <div class="px-6 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Utama</div>
+                <div id="nav-dashboard" class="sidebar-link active" onclick="showPage('dashboard', this)"><i data-lucide="layout-grid"></i> Dashboard</div>
+               
+                <div class="px-6 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-4">Manajemen Toko</div>
+                <div id="nav-orders" class="sidebar-link" onclick="showPage('orders', this)"><i data-lucide="shopping-cart"></i> Pesanan <span id="orderCount" class="ml-auto bg-red-500 text-white text-[10px] px-1.5 rounded-full">0</span></div>
+                <div id="nav-products" class="sidebar-link" onclick="showPage('products', this)"><i data-lucide="package"></i> Produk Saya</div>
+                <div id="nav-inventory" class="sidebar-link" onclick="showPage('inventory', this)"><i data-lucide="archive"></i> Stok & Gudang</div>
+               
+                <div class="px-6 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-4">Komunikasi & Finansial</div>
+                <div id="nav-chat" class="sidebar-link" onclick="showPage('chat', this)"><i data-lucide="message-square"></i> Chat <span id="chatCount" class="ml-auto bg-blue-500 text-white text-[10px] px-1.5 rounded-full">0</span></div>
+                <div id="nav-finance" class="sidebar-link" onclick="showPage('finance', this)"><i data-lucide="wallet"></i> Keuangan</div>
+                <div id="nav-marketing" class="sidebar-link" onclick="showPage('marketing', this)"><i data-lucide="megaphone"></i> Promosi</div>
+               
+                <div class="px-6 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-4">Sistem</div>
+                <div id="nav-settings" class="sidebar-link" onclick="showPage('settings', this)"><i data-lucide="user-cog"></i> Pengaturan Toko</div>
+            </nav>
+            <div class="p-6 border-t bg-gray-50">
+                <button onclick="location.reload()" class="w-full flex items-center justify-center gap-2 text-red-500 font-bold text-sm"><i data-lucide="log-out" class="w-4 h-4"></i> Keluar</button>
+            </div>
+        </aside>
+
+        <!-- Content Area -->
+        <main class="flex-1 flex flex-col overflow-hidden">
+            <!-- Header -->
+            <header class="h-16 bg-white border-b px-8 flex items-center justify-between shadow-sm">
+                <div class="flex items-center gap-2 text-gray-500">
+                    <i data-lucide="store" class="w-5 h-5"></i>
+                    <span class="font-medium text-sm">Shopee Mall Indonesia > <span id="breadCrumb">Dashboard</span></span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div id="liveTime" class="text-xs font-mono bg-gray-100 px-3 py-1 rounded">00:00:00</div>
+                    <img src="https://ui-avatars.com/api/?name=Admin&background=ee4d2d&color=fff" class="w-8 h-8 rounded-full border">
+                </div>
+            </header>
+
+            <!-- Scrollable Pages -->
+            <div class="flex-1 overflow-y-auto p-8">
+               
+                <!-- PAGE: DASHBOARD -->
+                <section id="dashboard" class="page active">
+                    <h1 class="text-2xl font-bold mb-6">Ringkasan Bisnis</h1>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8" id="statsGrid"></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 bg-white p-6 rounded-xl border shadow-sm">
+                            <h3 class="font-bold mb-4">Grafik Penjualan</h3>
+                            <div class="h-64 bg-gray-50 rounded flex items-end justify-around p-4 gap-2">
+                                <div class="bg-orange-200 w-full h-[20%] rounded-t"></div>
+                                <div class="bg-orange-300 w-full h-[40%] rounded-t"></div>
+                                <div class="bg-orange-400 w-full h-[35%] rounded-t"></div>
+                                <div class="bg-orange-500 w-full h-[70%] rounded-t"></div>
+                                <div class="bg-orange-600 w-full h-[90%] rounded-t"></div>
+                                <div class="bg-shopee w-full h-[60%] rounded-t"></div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl border shadow-sm">
+                            <h3 class="font-bold mb-4 text-red-500">Stok Kritis!</h3>
+                            <div id="lowStockList" class="space-y-3"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PAGE: PRODUCTS -->
+                <section id="products" class="page">
+                    <div class="flex justify-between items-center mb-6">
+                        <h1 class="text-2xl font-bold">Produk Saya</h1>
+                        <button onclick="openModal('productModal')" class="bg-shopee text-white px-6 py-2 rounded-lg font-bold">+ Tambah Produk</button>
+                    </div>
+                    <div class="bg-white rounded-xl border shadow-sm overflow-hidden overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-gray-50 text-xs font-bold text-gray-400 uppercase">
+                                <tr>
+                                    <th class="p-4">Nama Produk</th>
+                                    <th class="p-4">Harga</th>
+                                    <th class="p-4">Stok</th>
+                                    <th class="p-4 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="productTable" class="divide-y text-sm"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- PAGE: ORDERS -->
+                <section id="orders" class="page">
+                    <h1 class="text-2xl font-bold mb-6">Daftar Pesanan Baru</h1>
+                    <div id="orderList" class="space-y-4"></div>
+                </section>
+
+                <!-- PAGE: CHAT -->
+                <section id="chat" class="page">
+                    <div class="bg-white h-[600px] rounded-xl border shadow-sm flex overflow-hidden">
+                        <div class="w-1/3 border-r bg-gray-50 flex flex-col">
+                            <div class="p-4 border-b font-bold">Daftar Chat</div>
+                            <div id="chatUserList" class="flex-1 overflow-y-auto"></div>
+                        </div>
+                        <div class="flex-1 flex flex-col">
+                            <div id="chatHeader" class="p-4 border-b font-bold text-orange-600">Pilih pembeli...</div>
+                            <div id="chatMessages" class="flex-1 p-6 overflow-y-auto bg-white flex flex-col gap-3"></div>
+                            <div class="p-4 border-t flex gap-2">
+                                <input type="text" id="chatInput" placeholder="Ketik balasan..." class="flex-1 p-2 border rounded-lg outline-none">
+                                <button onclick="sendChat()" class="bg-shopee text-white px-4 py-2 rounded-lg"><i data-lucide="send" class="w-4 h-4"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PAGE: FINANCE -->
+                <section id="finance" class="page">
+                    <h1 class="text-2xl font-bold mb-6">Saldo & Penghasilan</h1>
+                    <div class="bg-shopee text-white p-8 rounded-2xl shadow-xl mb-8 flex flex-col md:flex-row justify-between items-center gap-4">
+                        <div>
+                            <p class="text-xs uppercase font-bold opacity-70">Saldo Dompet Penjual</p>
+                            <h2 class="text-4xl font-black mt-2" id="walletBalance">Rp 0</h2>
+                        </div>
+                        <button onclick="withdrawFunds()" class="bg-white text-orange-600 px-8 py-3 rounded-xl font-bold hover:scale-105 transition">Tarik Dana</button>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border shadow-sm">
+                        <h3 class="font-bold mb-4">Riwayat Transaksi</h3>
+                        <div id="financeHistory" class="divide-y"></div>
+                    </div>
+                </section>
+
+                <!-- PAGE: INVENTORY -->
+                <section id="inventory" class="page">
+                    <h1 class="text-2xl font-bold mb-6">Gudang & Stok Inventaris</h1>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="inventoryCards"></div>
+                </section>
+
+                <!-- PAGE: SETTINGS -->
+                <section id="settings" class="page">
+                    <h1 class="text-2xl font-bold mb-6">Profil Toko</h1>
+                    <div class="max-w-2xl bg-white p-8 rounded-xl border shadow-sm">
+                        <div class="flex flex-col sm:flex-row items-center gap-6 mb-8">
+                            <div class="w-24 h-24 bg-orange-100 rounded-full flex items-center justify-center text-4xl">🏪</div>
+                            <div class="text-center sm:text-left">
+                                <h2 class="text-xl font-bold" id="storeNameDisplay">Shopee Mall Official</h2>
+                                <p class="text-gray-400">ID Toko: 82193201</p>
+                            </div>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase">Nama Toko</label>
+                                <input type="text" id="storeNameInput" value="Shopee Mall Official" class="w-full p-2 border rounded">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase">Deskripsi Toko</label>
+                                <textarea id="storeDescInput" class="w-full p-2 border rounded h-24">Toko Resmi Terpercaya</textarea>
+                            </div>
+                            <button onclick="saveSettings()" class="bg-shopee text-white px-6 py-2 rounded font-bold">Simpan Perubahan</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL: ADD PRODUCT -->
+    <div id="productModal" class="modal">
+        <div class="bg-white p-8 rounded-2xl w-full max-w-md shadow-2xl mx-4">
+            <h2 class="text-xl font-bold mb-6">Input Produk Baru</h2>
+            <div class="space-y-4">
+                <input type="text" id="p_name" placeholder="Nama Produk" class="w-full p-3 border rounded">
+                <input type="number" id="p_price" placeholder="Harga (Contoh: 150000)" class="w-full p-3 border rounded">
+                <input type="number" id="p_stock" placeholder="Stok Awal" class="w-full p-3 border rounded">
+                <div class="flex gap-2">
+                    <button onclick="closeModal('productModal')" class="flex-1 py-3 bg-gray-100 rounded font-bold">Batal</button>
+                    <button onclick="saveProduct()" class="flex-1 py-3 bg-shopee text-white rounded font-bold">Simpan Produk</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA STORE (STATE) ---
+        let appState = {
+            products: [
+                { id: 1, name: "Iphone 15 Pro Max 256GB", price: 21990000, stock: 12 },
+                { id: 2, name: "Sony WH-1000XM5 ANC", price: 5499000, stock: 3 },
+                { id: 3, name: "AirPods Pro Gen 2", price: 3299000, stock: 0 }
+            ],
+            orders: [
+                { id: "ORD-12345", user: "Budi Santoso", item: "Iphone 15 Pro Max", total: 21990000, status: "Menunggu Konfirmasi" },
+                { id: "ORD-12346", user: "Siska Amelia", item: "Sony WH-1000XM5", total: 5499000, status: "Menunggu Konfirmasi" }
+            ],
+            wallet: 14500000,
+            history: [
+                { id: 101, desc: "Pencairan Dana ORD-1200", amount: 250000, type: "in", date: "20 Jan 2026" }
+            ],
+            chats: [
+                { id: 1, user: "Budi Santoso", lastMsg: "Ready kak?", msgs: [{ role: "user", text: "Ready kak?" }] },
+                { id: 2, user: "Siska Amelia", lastMsg: "Sudah bayar ya", msgs: [{ role: "user", text: "Sudah bayar ya kakkk" }] }
+            ],
+            activeChatId: null
+        };
+
+        // --- AUTH SYSTEM ---
+        function handleLogin() {
+            const user = document.getElementById('userInput').value;
+            const pass = document.getElementById('passInput').value;
+            if(user === 'admin' && pass === 'shopee123') {
+                gsap.to("#loginOverlay", { opacity: 0, duration: 0.5, onComplete: () => {
+                    document.getElementById('loginOverlay').style.display = 'none';
+                    initApp();
+                }});
+            } else {
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        }
+
+        // --- NAVIGATION ---
+        function showPage(pageId, el) {
+            // Sembunyikan semua halaman
+            const pages = document.querySelectorAll('.page');
+            pages.forEach(page => page.classList.remove('active'));
+
+            // Nonaktifkan semua link sidebar
+            const links = document.querySelectorAll('.sidebar-link');
+            links.forEach(link => link.classList.remove('active'));
+
+            // Tampilkan halaman target
+            const targetPage = document.getElementById(pageId);
+            if (targetPage) targetPage.classList.add('active');
+
+            // Aktifkan link yang diklik (jika ada el yang dipassing)
+            if (el && el.classList) {
+                el.classList.add('active');
+            } else {
+                // Fallback jika dipanggil tanpa element (inisialisasi)
+                const fallbackLink = document.getElementById('nav-' + pageId);
+                if (fallbackLink) fallbackLink.classList.add('active');
+            }
+           
+            // Update breadcrumb
+            const breadCrumb = document.getElementById('breadCrumb');
+            if (breadCrumb) breadCrumb.innerText = pageId.charAt(0).toUpperCase() + pageId.slice(1);
+           
+            renderData();
+        }
+
+        // --- RENDERING ENGINE ---
+        function renderData() {
+            // Stats Dashboard
+            const statsGrid = document.getElementById('statsGrid');
+            if (statsGrid) {
+                const stats = [
+                    { label: "Pesanan Baru", val: appState.orders.length, icon: "package", color: "text-orange-500" },
+                    { label: "Total Pendapatan", val: "Rp " + (appState.wallet / 1000000).toFixed(1) + "M", icon: "dollar-sign", color: "text-green-500" },
+                    { label: "Chat Belum Dibalas", val: appState.chats.length, icon: "message-circle", color: "text-blue-500" },
+                    { label: "Produk Aktif", val: appState.products.length, icon: "shopping-bag", color: "text-purple-500" }
+                ];
+                statsGrid.innerHTML = stats.map(s => `
+                    <div class="bg-white p-6 rounded-xl border shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-gray-50 rounded-lg ${s.color}"><i data-lucide="${s.icon}"></i></div>
+                        <div>
+                            <p class="text-[10px] font-bold text-gray-400 uppercase">${s.label}</p>
+                            <h4 class="text-xl font-bold">${s.val}</h4>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Low Stock Dashboard
+            const lowStockList = document.getElementById('lowStockList');
+            if (lowStockList) {
+                const lowStock = appState.products.filter(p => p.stock < 5);
+                lowStockList.innerHTML = lowStock.map(p => `
+                    <div class="flex justify-between items-center text-sm p-2 border-b">
+                        <span class="truncate w-32 font-medium">${p.name}</span>
+                        <span class="bg-red-100 text-red-600 px-2 py-0.5 rounded text-xs font-bold">Stok: ${p.stock}</span>
+                    </div>
+                `).join('');
+            }
+
+            // Products Table
+            const productTable = document.getElementById('productTable');
+            if (productTable) {
+                productTable.innerHTML = appState.products.map(p => `
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="p-4 font-bold text-gray-700">${p.name}</td>
+                        <td class="p-4">Rp ${p.price.toLocaleString()}</td>
+                        <td class="p-4 ${p.stock === 0 ? 'text-red-500 font-bold' : ''}">${p.stock}</td>
+                        <td class="p-4 text-center">
+                            <button onclick="deleteProduct(${p.id})" class="text-gray-300 hover:text-red-500 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            // Orders List
+            const orderList = document.getElementById('orderList');
+            if (orderList) {
+                orderList.innerHTML = appState.orders.map(o => `
+                    <div class="bg-white p-6 rounded-xl border flex flex-col sm:flex-row justify-between items-center gap-4">
+                        <div class="flex gap-4 w-full">
+                            <div class="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600 font-bold shrink-0">#</div>
+                            <div class="overflow-hidden">
+                                <p class="text-xs font-bold text-orange-600">${o.id}</p>
+                                <h4 class="font-bold truncate">${o.user}</h4>
+                                <p class="text-xs text-gray-400 truncate">${o.item} • Rp ${o.total.toLocaleString()}</p>
+                            </div>
+                        </div>
+                        <button onclick="processOrder('${o.id}')" class="bg-shopee text-white px-6 py-2 rounded-lg font-bold text-sm w-full sm:w-auto shrink-0">KONFIRMASI PENGIRIMAN</button>
+                    </div>
+                `).join('');
+            }
+
+            // Inventory Cards
+            const inventoryCards = document.getElementById('inventoryCards');
+            if (inventoryCards) {
+                inventoryCards.innerHTML = appState.products.map(p => `
+                    <div class="bg-white p-6 rounded-xl border shadow-sm">
+                        <h4 class="font-bold text-sm truncate mb-4">${p.name}</h4>
+                        <div class="flex items-end justify-between">
+                            <div class="text-4xl font-black ${p.stock < 5 ? 'text-red-500' : 'text-gray-800'}">${p.stock}</div>
+                            <div class="flex gap-1">
+                                <button onclick="updateStock(${p.id}, -1)" class="w-10 h-10 border rounded hover:bg-gray-100">-</button>
+                                <button onclick="updateStock(${p.id}, 1)" class="w-10 h-10 bg-shopee text-white rounded hover:shadow-lg shadow-md">+</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Finance
+            const walletBalance = document.getElementById('walletBalance');
+            if (walletBalance) walletBalance.innerText = "Rp " + appState.wallet.toLocaleString();
+           
+            const financeHistory = document.getElementById('financeHistory');
+            if (financeHistory) {
+                financeHistory.innerHTML = appState.history.map(h => `
+                    <div class="py-4 flex justify-between items-center">
+                        <div>
+                            <p class="font-bold text-sm">${h.desc}</p>
+                            <p class="text-[10px] text-gray-400 font-bold uppercase">${h.date}</p>
+                        </div>
+                        <p class="font-bold ${h.type === 'in' ? 'text-green-600' : 'text-red-600'}">
+                            ${h.type === 'in' ? '+' : '-'} Rp ${h.amount.toLocaleString()}
+                        </p>
+                    </div>
+                `).join('');
+            }
+
+            // Chat User List
+            const chatUserList = document.getElementById('chatUserList');
+            if (chatUserList) {
+                chatUserList.innerHTML = appState.chats.map(c => `
+                    <div onclick="openChat(${c.id})" class="p-4 border-b hover:bg-orange-50 cursor-pointer flex gap-3 items-center ${appState.activeChatId === c.id ? 'bg-orange-50 border-r-4 border-orange-500' : ''}">
+                        <div class="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center font-bold text-orange-600 shrink-0">${c.user[0]}</div>
+                        <div class="flex-1 truncate">
+                            <div class="text-xs font-bold">${c.user}</div>
+                            <p class="text-[10px] text-gray-400 truncate">${c.lastMsg}</p>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Badge Updates
+            const orderCount = document.getElementById('orderCount');
+            if (orderCount) orderCount.innerText = appState.orders.length;
+           
+            const chatCount = document.getElementById('chatCount');
+            if (chatCount) chatCount.innerText = appState.chats.length;
+           
+            lucide.createIcons();
+        }
+
+        // --- BUSINESS LOGIC FUNCTIONS ---
+       
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) modal.style.display = 'flex';
+        }
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) modal.style.display = 'none';
+        }
+
+        function saveProduct() {
+            const nameEl = document.getElementById('p_name');
+            const priceEl = document.getElementById('p_price');
+            const stockEl = document.getElementById('p_stock');
+
+            const name = nameEl.value;
+            const price = parseInt(priceEl.value);
+            const stock = parseInt(stockEl.value);
+
+            if(!name || isNaN(price)) return alert("Isi data produk dengan lengkap!");
+           
+            appState.products.unshift({ id: Date.now(), name, price, stock: isNaN(stock) ? 0 : stock });
+            closeModal('productModal');
+           
+            // Reset fields
+            nameEl.value = "";
+            priceEl.value = "";
+            stockEl.value = "";
+           
+            renderData();
+        }
+
+        function deleteProduct(id) {
+            if(confirm("Hapus produk ini?")) {
+                appState.products = appState.products.filter(p => p.id !== id);
+                renderData();
+            }
+        }
+
+        function updateStock(id, delta) {
+            const p = appState.products.find(x => x.id === id);
+            if(p) p.stock = Math.max(0, p.stock + delta);
+            renderData();
+        }
+
+        function processOrder(orderId) {
+            const order = appState.orders.find(o => o.id === orderId);
+            if(order) {
+                appState.wallet += order.total;
+                appState.history.unshift({
+                    id: Date.now(),
+                    desc: "Pelepasan Dana " + order.id,
+                    amount: order.total,
+                    type: "in",
+                    date: new Date().toLocaleDateString('id-ID')
+                });
+                appState.orders = appState.orders.filter(o => o.id !== orderId);
+                alert("Pesanan dikonfirmasi! Dana masuk ke saldo.");
+                renderData();
+            }
+        }
+
+        function openChat(id) {
+            appState.activeChatId = id;
+            const chat = appState.chats.find(c => c.id === id);
+            const chatHeader = document.getElementById('chatHeader');
+            if (chatHeader) chatHeader.innerText = chat.user;
+            renderChatMessages();
+            renderData();
+        }
+
+        function renderChatMessages() {
+            const chat = appState.chats.find(c => c.id === appState.activeChatId);
+            const container = document.getElementById('chatMessages');
+            if (container && chat) {
+                container.innerHTML = chat.msgs.map(m => `
+                    <div class="flex ${m.role === 'admin' ? 'justify-end' : 'justify-start'}">
+                        <div class="${m.role === 'admin' ? 'bg-shopee text-white' : 'bg-gray-100 text-gray-800'} px-4 py-2 rounded-2xl max-w-[80%] text-sm">
+                            ${m.text}
+                        </div>
+                    </div>
+                `).join('');
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+
+        function sendChat() {
+            const input = document.getElementById('chatInput');
+            if(!input || !input.value || !appState.activeChatId) return;
+
+            const chat = appState.chats.find(c => c.id === appState.activeChatId);
+            chat.msgs.push({ role: "admin", text: input.value });
+            chat.lastMsg = "Anda: " + input.value;
+            input.value = "";
+            renderChatMessages();
+            renderData();
+        }
+
+        function withdrawFunds() {
+            if(appState.wallet < 50000) return alert("Minimal penarikan Rp 50.000");
+            const amt = appState.wallet;
+            appState.history.unshift({
+                id: Date.now(),
+                desc: "Penarikan Dana ke Rekening",
+                amount: amt,
+                type: "out",
+                date: new Date().toLocaleDateString('id-ID')
+            });
+            appState.wallet = 0;
+            alert("Penarikan dana sedang diproses!");
+            renderData();
+        }
+
+        function saveSettings() {
+            const name = document.getElementById('storeNameInput').value;
+            const display = document.getElementById('storeNameDisplay');
+            if (display) display.innerText = name;
+            alert("Profil berhasil diperbarui!");
+        }
+
+        // --- CLOCK ---
+        function initApp() {
+            setInterval(() => {
+                const clock = document.getElementById('liveTime');
+                if (clock) clock.innerText = new Date().toLocaleTimeString('id-ID');
+            }, 1000);
+           
+            // Pastikan halaman awal adalah dashboard
+            showPage('dashboard');
+            renderData();
+        }
+    </script>
+</body>
+</html>
